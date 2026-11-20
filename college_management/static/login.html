@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>College Management - Login</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 420px;
+            padding: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .form-container {
+            padding: 30px;
+        }
+
+        .tab-buttons {
+            display: flex;
+            margin-bottom: 25px;
+            gap: 10px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            background: #f0f0f0;
+            color: #666;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+
+        .tab-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            display: none;
+            border-left: 4px solid #c33;
+        }
+
+        .success {
+            background: #efe;
+            color: #3c3;
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            display: none;
+            border-left: 4px solid #3c3;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .footer {
+            text-align: center;
+            padding: 20px;
+            background: #f9f9f9;
+            color: #666;
+            font-size: 13px;
+        }
+
+        .password-strength {
+            margin-top: 8px;
+            height: 4px;
+            background: #ddd;
+            border-radius: 2px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .password-strength-bar {
+            height: 100%;
+            transition: width 0.3s, background-color 0.3s;
+            width: 0%;
+        }
+
+        .password-strength-text {
+            font-size: 12px;
+            margin-top: 4px;
+            color: #666;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="header">
+                <h1>College Management</h1>
+                <p>Secure Authentication System</p>
+            </div>
+
+            <div class="form-container">
+                <!-- Error Message -->
+                <div id="errorMessage" class="error"></div>
+                <div id="successMessage" class="success"></div>
+
+                <!-- Tab Buttons -->
+                <div class="tab-buttons">
+                    <button class="tab-btn active" onclick="switchTab('login')">Login</button>
+                    <button class="tab-btn" onclick="switchTab('signup')">Sign Up</button>
+                </div>
+
+                <!-- Login Form -->
+                <div id="login" class="tab-content active">
+                    <form id="loginForm" onsubmit="handleLogin(event)">
+                        <div class="form-group">
+                            <label for="loginUsername">Username</label>
+                            <input type="text" id="loginUsername" name="username" placeholder="Enter your username" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="loginPassword">Password</label>
+                            <input type="password" id="loginPassword" name="password" placeholder="Enter your password" required>
+                        </div>
+
+                        <div class="loading" id="loginLoading">
+                            <span class="spinner"></span> Logging in...
+                        </div>
+
+                        <button type="submit" class="btn" id="loginBtn">Login</button>
+                    </form>
+                </div>
+
+                <!-- Sign Up Form -->
+                <div id="signup" class="tab-content">
+                    <form id="signupForm" onsubmit="handleSignup(event)">
+                        <div class="form-group">
+                            <label for="signupUsername">Username</label>
+                            <input type="text" id="signupUsername" name="username" placeholder="Choose a username" required>
+                            <small style="color: #999; font-size: 12px;">Minimum 3 characters</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="signupEmail">Email</label>
+                            <input type="email" id="signupEmail" name="email" placeholder="Enter your email" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="signupPassword">Password</label>
+                            <input type="password" id="signupPassword" name="password" placeholder="Create a password" oninput="checkPasswordStrength(this.value)" required>
+                            <div class="password-strength" id="passwordStrength">
+                                <div class="password-strength-bar" id="strengthBar"></div>
+                            </div>
+                            <div class="password-strength-text" id="strengthText"></div>
+                            <small style="color: #999; font-size: 12px;">Minimum 6 characters</small>
+                        </div>
+
+                        <div class="loading" id="signupLoading">
+                            <span class="spinner"></span> Creating account...
+                        </div>
+
+                        <button type="submit" class="btn" id="signupBtn">Create Account</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="footer">
+                <p>&copy; 2024 College Management System. All rights reserved.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "http://localhost:8000";
+
+        // Check if user is already logged in
+        function checkAuthStatus() {
+            const token = localStorage.getItem("access_token");
+            if (token) {
+                // Verify token is still valid
+                fetch(`${API_URL}/auth/verify-token?token=${token}`, { method: "POST" })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.valid) {
+                            // Redirect to dashboard
+                            window.location.href = "/";
+                        }
+                    })
+                    .catch(() => {
+                        localStorage.removeItem("access_token");
+                        localStorage.removeItem("user");
+                    });
+            }
+        }
+
+        // Check on page load
+        checkAuthStatus();
+
+        // Switch between login and signup tabs
+        function switchTab(tab) {
+            // Hide all tabs
+            document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
+            document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+
+            // Show selected tab
+            document.getElementById(tab).classList.add("active");
+            event.target.classList.add("active");
+
+            // Clear messages
+            clearMessages();
+        }
+
+        // Show error message
+        function showError(message) {
+            const errorDiv = document.getElementById("errorMessage");
+            errorDiv.textContent = message;
+            errorDiv.style.display = "block";
+            setTimeout(() => {
+                errorDiv.style.display = "none";
+            }, 5000);
+        }
+
+        // Show success message
+        function showSuccess(message) {
+            const successDiv = document.getElementById("successMessage");
+            successDiv.textContent = message;
+            successDiv.style.display = "block";
+            setTimeout(() => {
+                successDiv.style.display = "none";
+            }, 3000);
+        }
+
+        // Clear messages
+        function clearMessages() {
+            document.getElementById("errorMessage").style.display = "none";
+            document.getElementById("successMessage").style.display = "none";
+        }
+
+        // Handle login
+        async function handleLogin(e) {
+            e.preventDefault();
+            clearMessages();
+
+            const username = document.getElementById("loginUsername").value;
+            const password = document.getElementById("loginPassword").value;
+            const loginBtn = document.getElementById("loginBtn");
+            const loginLoading = document.getElementById("loginLoading");
+
+            loginBtn.disabled = true;
+            loginLoading.style.display = "block";
+
+            try {
+                const response = await fetch(`${API_URL}/auth/login`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({ username, password }),
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    // Store token and user info
+                    localStorage.setItem("access_token", data.access_token);
+                    localStorage.setItem("user", JSON.stringify(data.user));
+                    
+                    showSuccess("Login successful! Redirecting...");
+                    
+                    // Add a small delay to ensure localStorage is synced, then redirect
+                    setTimeout(() => {
+                        window.location.href = "/";
+                    }, 800);
+                } else {
+                    showError(data.detail || "Login failed. Please try again.");
+                    loginBtn.disabled = false;
+                    loginLoading.style.display = "none";
+                }
+            } catch (error) {
+                console.error("Login error:", error);
+                showError("Error connecting to server. Please try again.");
+                loginBtn.disabled = false;
+                loginLoading.style.display = "none";
+            }
+        }
+
+        // Handle signup
+        async function handleSignup(e) {
+            e.preventDefault();
+            clearMessages();
+
+            const username = document.getElementById("signupUsername").value;
+            const email = document.getElementById("signupEmail").value;
+            const password = document.getElementById("signupPassword").value;
+            const signupBtn = document.getElementById("signupBtn");
+            const signupLoading = document.getElementById("signupLoading");
+
+            // Validation
+            if (username.length < 3) {
+                showError("Username must be at least 3 characters.");
+                return;
+            }
+
+            if (password.length < 6) {
+                showError("Password must be at least 6 characters.");
+                return;
+            }
+
+            signupBtn.disabled = true;
+            signupLoading.style.display = "block";
+
+            try {
+                const response = await fetch(`${API_URL}/auth/register`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({ username, email, password }),
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    // Store token and user info
+                    localStorage.setItem("access_token", data.access_token);
+                    localStorage.setItem("user", JSON.stringify(data.user));
+                    
+                    showSuccess("Account created successfully! Redirecting...");
+                    
+                    // Add a small delay to ensure localStorage is synced, then redirect
+                    setTimeout(() => {
+                        window.location.href = "/";
+                    }, 800);
+                } else {
+                    showError(data.detail || "Sign up failed. Please try again.");
+                    signupBtn.disabled = false;
+                    signupLoading.style.display = "none";
+                }
+            } catch (error) {
+                console.error("Signup error:", error);
+                showError("Error connecting to server. Please try again.");
+                signupBtn.disabled = false;
+                signupLoading.style.display = "none";
+            }
+        }
+
+        // Check password strength
+        function checkPasswordStrength(password) {
+            const strengthBar = document.getElementById("strengthBar");
+            const strengthText = document.getElementById("strengthText");
+            const strengthDiv = document.getElementById("passwordStrength");
+
+            if (password.length === 0) {
+                strengthDiv.style.display = "none";
+                strengthText.style.display = "none";
+                return;
+            }
+
+            strengthDiv.style.display = "block";
+            strengthText.style.display = "block";
+
+            let strength = 0;
+            let text = "Weak";
+            let color = "#e74c3c";
+
+            if (password.length >= 6) strength++;
+            if (password.length >= 10) strength++;
+            if (/[a-z]/.test(password) && /[A-Z]/.test(password)) strength++;
+            if (/[0-9]/.test(password)) strength++;
+            if (/[^a-zA-Z0-9]/.test(password)) strength++;
+
+            const widths = [25, 50, 75, 100];
+            const colors = ["#e74c3c", "#f39c12", "#f1c40f", "#27ae60"];
+            const texts = ["Weak", "Fair", "Good", "Strong"];
+
+            if (strength <= 1) {
+                strengthBar.style.width = widths[0] + "%";
+                strengthBar.style.backgroundColor = colors[0];
+                strengthText.textContent = texts[0];
+                strengthText.style.color = colors[0];
+            } else if (strength <= 2) {
+                strengthBar.style.width = widths[1] + "%";
+                strengthBar.style.backgroundColor = colors[1];
+                strengthText.textContent = texts[1];
+                strengthText.style.color = colors[1];
+            } else if (strength <= 3) {
+                strengthBar.style.width = widths[2] + "%";
+                strengthBar.style.backgroundColor = colors[2];
+                strengthText.textContent = texts[2];
+                strengthText.style.color = colors[2];
+            } else {
+                strengthBar.style.width = widths[3] + "%";
+                strengthBar.style.backgroundColor = colors[3];
+                strengthText.textContent = texts[3];
+                strengthText.style.color = colors[3];
+            }
+        }
+    </script>
+</body>
+</html>

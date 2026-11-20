@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Management System</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, Helvetica, sans-serif; margin: 0; background: #f4f6f8; color: #222; }
+        header { background: #1e3a5f; color: #fff; padding: 16px 24px; }
+        header h1 { margin: 0; font-size: 22px; }
+        main { padding: 24px; display: grid; grid-template-columns: 340px 1fr; gap: 24px; align-items: start; }
+        section { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        h2 { margin-top: 0; font-size: 18px; }
+        label { display: block; font-size: 13px; margin-top: 10px; color: #444; }
+        input { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+        input[readonly] { background: #eee; }
+        .actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+        button { padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; background: #1e3a5f; color: #fff; }
+        button.secondary { background: #6b7280; }
+        button.danger { background: #b91c1c; }
+        button.warn { background: #b45309; }
+        button:hover { opacity: 0.9; }
+        .toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+        .toolbar input { width: auto; flex: 1; min-width: 160px; margin-top: 0; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e5e7eb; }
+        th { background: #f9fafb; }
+        td.row-actions button { padding: 4px 8px; font-size: 12px; margin-right: 4px; }
+        .msg { margin-top: 12px; padding: 10px; border-radius: 4px; font-size: 14px; display: none; white-space: pre-line; }
+        .msg.ok { display: block; background: #dcfce7; color: #166534; }
+        .msg.err { display: block; background: #fee2e2; color: #991b1b; }
+        .empty { color: #6b7280; font-style: italic; padding: 12px 0; }
+        @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Employee Management System</h1>
+</header>
+
+<main>
+    <section>
+        <h2 id="formTitle">Add Employee</h2>
+        <form id="employeeForm">
+            <label>ID (greater than 0)
+                <input type="number" id="empId" min="1" required>
+            </label>
+            <label>Name (3-30 characters)
+                <input type="text" id="empName" minlength="3" maxlength="30" required>
+            </label>
+            <label>Age (18-60)
+                <input type="number" id="empAge" min="18" max="60" required>
+            </label>
+            <label>Salary (minimum 25000)
+                <input type="number" id="empSalary" min="25000" step="any" required>
+            </label>
+            <label>Designation (3-30 characters)
+                <input type="text" id="empDesig" minlength="3" maxlength="30" required>
+            </label>
+            <div class="actions">
+                <button type="submit" id="saveBtn">Add Employee</button>
+                <button type="button" class="secondary" id="cancelBtn">Clear</button>
+            </div>
+        </form>
+
+        <div id="formMsg" class="msg"></div>
+    </section>
+
+    <section>
+        <div class="toolbar">
+            <input type="text" id="searchInput" placeholder="Search by ID, name or designation">
+            <button type="button" id="refreshBtn">Refresh</button>
+            <button type="button" class="warn" id="deleteAllBtn">Delete All</button>
+        </div>
+
+        <div id="listMsg" class="msg"></div>
+
+        <table>
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Age</th>
+                <th>Salary</th>
+                <th>Designation</th>
+                <th>Actions</th>
+            </tr>
+            </thead>
+            <tbody id="employeeBody"></tbody>
+        </table>
+        <div id="emptyState" class="empty" style="display:none;">No employees to show.</div>
+    </section>
+</main>
+
+<script>
+    const API = "";
+    let employees = [];
+    let editingId = null;
+
+    const form = document.getElementById("employeeForm");
+    const formTitle = document.getElementById("formTitle");
+    const saveBtn = document.getElementById("saveBtn");
+    const empId = document.getElementById("empId");
+    const formMsg = document.getElementById("formMsg");
+    const listMsg = document.getElementById("listMsg");
+
+    function showMsg(el, text, ok) {
+        el.textContent = text;
+        el.className = "msg " + (ok ? "ok" : "err");
+    }
+
+    function clearMsg(el) {
+        el.textContent = "";
+        el.className = "msg";
+    }
+
+    // Converts FastAPI/EmployeeException error bodies into a readable string
+    function errorText(data, fallback) {
+        if (data && Array.isArray(data.errors) && data.errors.length) {
+            return data.errors.map(e => `${e.field}: ${e.message}`).join("\n");
+        }
+        if (data && data.message) return data.message;
+        if (data && data.detail) return typeof data.detail === "string" ? data.detail : fallback;
+        return fallback;
+    }
+
+    async function request(method, url, body) {
+        const options = { method, headers: {} };
+        if (body !== undefined) {
+            options.headers["Content-Type"] = "application/json";
+            options.body = JSON.stringify(body);
+        }
+        const res = await fetch(API + url, options);
+        let data = null;
+        try { data = await res.json(); } catch (_) { /* no body */ }
+        if (!res.ok) {
+            throw new Error(errorText(data, `Request failed (${res.status})`));
+        }
+        return data;
+    }
+
+    function readForm() {
+        return {
+            id: Number(empId.value),
+            name: document.getElementById("empName").value.trim(),
+            age: Number(document.getElementById("empAge").value),
+            salary: Number(document.getElementById("empSalary").value),
+            desig: document.getElementById("empDesig").value.trim()
+        };
+    }
+
+    function fillForm(e) {
+        empId.value = e.id;
+        document.getElementById("empName").value = e.name;
+        document.getElementById("empAge").value = e.age;
+        document.getElementById("empSalary").value = e.salary;
+        document.getElementById("empDesig").value = e.desig;
+    }
+
+    function setMode(editing, id) {
+        editingId = editing ? id : null;
+        empId.readOnly = editing;
+        formTitle.textContent = editing ? `Edit Employee #${id}` : "Add Employee";
+        saveBtn.textContent = editing ? "Update Employee" : "Add Employee";
+    }
+
+    function resetForm() {
+        form.reset();
+        setMode(false);
+        clearMsg(formMsg);
+    }
+
+    function renderTable() {
+        const q = document.getElementById("searchInput").value.trim().toLowerCase();
+        const filtered = employees.filter(e =>
+            !q ||
+            String(e.id).includes(q) ||
+            e.name.toLowerCase().includes(q) ||
+            e.desig.toLowerCase().includes(q)
+        );
+
+        const tbody = document.getElementById("employeeBody");
+        const emptyState = document.getElementById("emptyState");
+        tbody.replaceChildren();
+        emptyState.style.display = filtered.length ? "none" : "block";
+        emptyState.textContent =
+            employees.length ? "No employees match your search." : "No employees available.";
+
+        for (const e of filtered) {
+            const tr = document.createElement("tr");
+            [e.id, e.name, e.age, e.salary.toLocaleString(), e.desig].forEach(v => {
+                const td = document.createElement("td");
+                td.textContent = v;
+                tr.appendChild(td);
+            });
+
+            const actions = document.createElement("td");
+            actions.className = "row-actions";
+
+            const editBtn = document.createElement("button");
+            editBtn.textContent = "Edit";
+            editBtn.addEventListener("click", () => startEdit(e));
+
+            const salaryBtn = document.createElement("button");
+            salaryBtn.textContent = "Salary";
+            salaryBtn.className = "secondary";
+            salaryBtn.addEventListener("click", () => updateSalary(e));
+
+            const delBtn = document.createElement("button");
+            delBtn.textContent = "Delete";
+            delBtn.className = "danger";
+            delBtn.addEventListener("click", () => deleteEmployee(e));
+
+            actions.append(editBtn, salaryBtn, delBtn);
+            tr.appendChild(actions);
+            tbody.appendChild(tr);
+        }
+    }
+
+    async function loadEmployees() {
+        clearMsg(listMsg);
+        try {
+            employees = await request("GET", "/getAllEmployees");
+        } catch (err) {
+            // Backend returns 404 when the list is empty; treat that as an empty table
+            employees = [];
+            if (!/No Employees Available/i.test(err.message)) {
+                showMsg(listMsg, err.message, false);
+            }
+        }
+        renderTable();
+    }
+
+    function startEdit(e) {
+        fillForm(e);
+        setMode(true, e.id);
+        clearMsg(formMsg);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function updateSalary(e) {
+        const input = prompt(`New salary for ${e.name} (minimum 25000):`, e.salary);
+        if (input === null) return;
+        const salary = Number(input);
+        try {
+            const data = await request("PATCH", `/updateSalary/${e.id}?salary=${encodeURIComponent(salary)}`);
+            showMsg(listMsg, data.message, true);
+            await loadEmployees();
+        } catch (err) {
+            showMsg(listMsg, err.message, false);
+        }
+    }
+
+    async function deleteEmployee(e) {
+        if (!confirm(`Delete employee #${e.id} (${e.name})?`)) return;
+        try {
+            const data = await request("DELETE", `/deleteEmployee/${e.id}`);
+            showMsg(listMsg, data.message, true);
+            if (editingId === e.id) resetForm();
+            await loadEmployees();
+        } catch (err) {
+            showMsg(listMsg, err.message, false);
+        }
+    }
+
+    form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        clearMsg(formMsg);
+        const body = readForm();
+        try {
+            if (editingId === null) {
+                const data = await request("POST", "/addEmployee", body);
+                showMsg(formMsg, data.message, true);
+                form.reset();
+            } else {
+                const data = await request("PUT", `/updateEmployee/${editingId}`, body);
+                showMsg(formMsg, data.message, true);
+                setMode(false);
+                form.reset();
+            }
+            await loadEmployees();
+        } catch (err) {
+            showMsg(formMsg, err.message, false);
+        }
+    });
+
+    document.getElementById("cancelBtn").addEventListener("click", resetForm);
+    document.getElementById("refreshBtn").addEventListener("click", loadEmployees);
+    document.getElementById("searchInput").addEventListener("input", renderTable);
+
+    document.getElementById("deleteAllBtn").addEventListener("click", async () => {
+        if (!confirm("Delete ALL employees? This cannot be undone.")) return;
+        try {
+            const data = await request("DELETE", "/deleteAllEmployees");
+            showMsg(listMsg, data.message, true);
+            resetForm();
+            await loadEmployees();
+        } catch (err) {
+            showMsg(listMsg, err.message, false);
+        }
+    });
+
+    loadEmployees();
+</script>
+</body>
+</html>

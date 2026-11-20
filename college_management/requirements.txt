@@ -1,0 +1,17 @@
+fastapi==0.115.6
+uvicorn==0.24.0
+sqlalchemy==2.0.23
+mysql-connector-python==8.2.0
+pydantic==2.12.5
+pytest==7.4.3
+pytest-asyncio==0.21.1
+httpx==0.28.1
+passlib==1.7.4
+python-jose[cryptography]==3.3.0
+bcrypt==4.1.1
+google-genai==3.4.0
+python-dotenv==1.2.4
+chromadb==1.5.9
+pypdf==7.1.0
+python-docx==1.2.0
+python-multipart==0.0.34

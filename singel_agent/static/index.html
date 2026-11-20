@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Single-Agent AI + SQLite</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #ffffff; color: #111111; display: flex; height: 100vh; }
+    
+    /* Layout */
+    .chat-panel { width: 55%; border-right: 1px solid #e0e0e0; display: flex; flex-direction: column; }
+    .db-panel { width: 45%; padding: 24px; overflow-y: auto; background: #fafafa; }
+    
+    header { padding: 18px 24px; border-bottom: 1px solid #e0e0e0; font-weight: 600; font-size: 16px; display: flex; justify-content: space-between; }
+    
+    /* Chat Messages */
+    .messages { flex: 1; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+    .msg { position: relative; max-width: 82%; padding: 12px 16px; border-radius: 6px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+    .msg-del { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; padding: 0; border-radius: 50%; font-size: 13px; line-height: 22px; background: #ffffff; color: #111; border: 1px solid #111; display: none; }
+    .msg:hover .msg-del { display: block; }
+    .btn-del { padding: 4px 10px; font-size: 12px; background: #ffffff; color: #111; border: 1px solid #111; }
+    .btn-del:hover { background: #111; color: #fff; }
+    .msg.user { align-self: flex-end; background: #111111; color: #ffffff; }
+    .msg.model { align-self: flex-start; background: #f2f2f2; color: #111111; border: 1px solid #e0e0e0; }
+    
+    /* Input Bar */
+    .input-area { padding: 16px 24px; border-top: 1px solid #e0e0e0; display: flex; gap: 10px; }
+    input { flex: 1; padding: 12px; border: 1px solid #cccccc; border-radius: 4px; font-size: 14px; outline: none; }
+    input:focus { border-color: #111111; }
+    button { padding: 12px 20px; background: #111111; color: #ffffff; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; }
+    button:disabled { background: #888888; cursor: not-allowed; }
+    
+    /* Database Tables */
+    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; color: #444; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 28px; background: #fff; border: 1px solid #e0e0e0; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e0e0e0; }
+    th { background: #f4f4f4; font-weight: 600; }
+    .badge { padding: 2px 6px; border: 1px solid #111; font-size: 11px; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <div class="chat-panel">
+    <header>
+      <span>Single-Agent AI Console</span>
+      <span style="font-weight: 400; font-size: 13px; color: #666;">Session: session-1</span>
+    </header>
+    <div class="messages" id="messages"></div>
+    <form class="input-area" id="chat-form">
+      <input type="text" id="prompt-input" placeholder="e.g., Check all devices and open a ticket for any degraded node..." required />
+      <button type="submit" id="send-btn">Send</button>
+    </form>
+  </div>
+
+  <div class="db-panel">
+    <h2>SQLite: Devices Table</h2>
+    <table>
+      <thead>
+        <tr><th>Hostname</th><th>IP</th><th>Status</th><th>CPU</th><th></th></tr>
+      </thead>
+      <tbody id="devices-body"></tbody>
+    </table>
+
+    <h2>SQLite: Incident Tickets Table</h2>
+    <table>
+      <thead>
+        <tr><th>Code</th><th>Hostname</th><th>Issue</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody id="tickets-body"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const SESSION_ID = "session-1";
+    const messagesDiv = document.getElementById("messages");
+    const devicesBody = document.getElementById("devices-body");
+    const ticketsBody = document.getElementById("tickets-body");
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("prompt-input");
+    const sendBtn = document.getElementById("send-btn");
+
+    async function refreshState() {
+      const res = await fetch(`/api/state/${SESSION_ID}`);
+      const data = await res.json();
+
+      // Render Chat History
+      messagesDiv.innerHTML = "";
+      data.messages.forEach(m => {
+        const div = document.createElement("div");
+        div.className = `msg ${m.role}`;
+        div.textContent = m.content;
+        const del = document.createElement("button");
+        del.className = "msg-del";
+        del.title = "Delete message";
+        del.textContent = "×";
+        del.dataset.deleteUrl = `/api/messages/${m.id}`;
+        del.dataset.deleteLabel = "this chat message";
+        div.appendChild(del);
+        messagesDiv.appendChild(div);
+      });
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+      // Render Devices Table
+      devicesBody.innerHTML = data.devices.map(d => `
+        <tr>
+          <td><strong>${d.hostname}</strong></td>
+          <td>${d.ip}</td>
+          <td><span class="badge">${d.status}</span></td>
+          <td>${d.cpu}%</td>
+          <td><button class="btn-del" data-delete-url="/api/devices/${encodeURIComponent(d.hostname)}" data-delete-label="device ${d.hostname}">Delete</button></td>
+        </tr>
+      `).join("");
+
+      // Render Tickets Table
+      ticketsBody.innerHTML = data.tickets.length
+        ? data.tickets.map(t => `
+            <tr>
+              <td><strong>${t.code}</strong></td>
+              <td>${t.hostname}</td>
+              <td>${t.issue}</td>
+              <td>${t.status}</td>
+              <td><button class="btn-del" data-delete-url="/api/tickets/${encodeURIComponent(t.code)}" data-delete-label="ticket ${t.code}">Delete</button></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="5" style="color:#777;">No tickets logged yet.</td></tr>`;
+    }
+
+    async function deleteRecord(url, label) {
+      if (!confirm(`Delete ${label}? This cannot be undone.`)) return;
+      const res = await fetch(url, { method: "DELETE" });
+      if (!res.ok) {
+        const err = await res.json();
+        alert("Error: " + err.detail);
+        return;
+      }
+      await refreshState();
+    }
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-delete-url]");
+      if (btn) deleteRecord(btn.dataset.deleteUrl, btn.dataset.deleteLabel);
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const prompt = input.value.trim();
+      if (!prompt) return;
+
+      // Optimistically render user message
+      const userDiv = document.createElement("div");
+      userDiv.className = "msg user";
+      userDiv.textContent = prompt;
+      messagesDiv.appendChild(userDiv);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+      input.value = "";
+      input.disabled = true;
+      sendBtn.disabled = true;
+      sendBtn.textContent = "Thinking...";
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: SESSION_ID, prompt })
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          alert("Error: " + err.detail);
+        }
+      } finally {
+        input.disabled = false;
+        sendBtn.disabled = false;
+        sendBtn.textContent = "Send";
+        input.focus();
+        await refreshState();
+      }
+    });
+
+    // Initial load
+    refreshState();
+  </script>
+</body>
+</html>

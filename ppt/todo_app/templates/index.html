@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-Do List</title>
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f4f6f8;
+            color: #222;
+            margin: 0;
+            padding: 2rem;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 8px;
+            padding: 1.5rem 2rem;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        }
+        h1 {
+            margin-top: 0;
+            font-size: 1.6rem;
+        }
+        form.add-form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+        form.add-form input[type="text"] {
+            flex: 2 1 200px;
+        }
+        input, select, button {
+            padding: 0.5rem;
+            font-size: 0.95rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #1d4ed8;
+        }
+        button.delete {
+            background: #dc2626;
+            padding: 0.3rem 0.7rem;
+        }
+        button.delete:hover {
+            background: #b91c1c;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            text-align: left;
+            padding: 0.6rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        th {
+            background: #f9fafb;
+        }
+        .empty {
+            color: #6b7280;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>To-Do List</h1>
+
+    <form class="add-form" method="post" action="{{ url_for('add_task') }}">
+        <input type="text" name="task" placeholder="Task name" required>
+        <select name="priority" required>
+            <option value="" disabled selected>Priority</option>
+            {% for p in priorities %}
+            <option value="{{ p }}">{{ p }}</option>
+            {% endfor %}
+        </select>
+        <select name="category" required>
+            <option value="" disabled selected>Category</option>
+            {% for c in categories %}
+            <option value="{{ c }}">{{ c }}</option>
+            {% endfor %}
+        </select>
+        <input type="date" name="due_date" min="{{ today }}" required>
+        <button type="submit">Add task</button>
+    </form>
+
+    {% if indexed_tasks %}
+    <table>
+        <thead>
+            <tr>
+                <th>Task</th>
+                <th>Priority</th>
+                <th>Category</th>
+                <th>Due date</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for idx, t in indexed_tasks %}
+            <tr>
+                <td>{{ t.task }}</td>
+                <td>{{ t.priority }}</td>
+                <td>{{ t.category }}</td>
+                <td>{{ t.due_date }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('delete_task', index=idx) }}">
+                        <button type="submit" class="delete">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="empty">No tasks yet. Add one above.</p>
+    {% endif %}
+</div>
+</body>
+</html>
