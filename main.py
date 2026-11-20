@@ -402,3 +402,31 @@ def delete_all_employees():
 
 
 app.include_router(chat_router)
+=======
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+app = FastAPI()
+
+@app.get('/')
+def home():
+    return {'Message': ' Welcome to the HOME PAGE'}
+
+class employee(BaseModel):
+    id: int
+    name: str
+    age: int
+    salary: float
+    desig: str
+
+emps = []
+
+@app.post('/add')
+def add(emp: employee):
+    emps.append(emp)
+    return {'Message': 'Employee added successfully.........!!!!!'}
+
+@app.get('/allemps')
+def allemps():
+    return emps
+>>>>>>> d399d3fcd118be190a04d25b71a314c044fc2b7a
